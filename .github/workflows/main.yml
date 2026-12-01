@@ -18,7 +18,9 @@ jobs:
     # install deps
     - uses: actions/checkout@v7
     - name: install debian-packaged dependencies
-      run: sudo apt install -y automake libpcap-dev diffutils tcpdump tshark
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y automake libpcap-dev diffutils tcpdump tshark
 
     # build & test
     #- name: check C++ formatting -- TODO
