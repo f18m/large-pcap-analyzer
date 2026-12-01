@@ -67,6 +67,7 @@ public:
         m_num_input_pkts = 0;
         m_nbytes_pcap = 0;
         m_nbytes_original = 0;
+        m_has_invalid_microseconds = false;
     }
 
     ~TimestampPacketProcessor() { }
@@ -109,6 +110,7 @@ private:
     unsigned long m_num_input_pkts;
     uint64_t m_nbytes_pcap;
     uint64_t m_nbytes_original;
+    bool m_has_invalid_microseconds;
 };
 
 #endif // TIMESTAMP_PKT_PROCESSOR_H_

@@ -148,6 +148,12 @@ bool TimestampPacketProcessor::process_packet(const Packet& pktIn, Packet& pktOu
     if (IPacketProcessor::get_pass_index() == 0) {
         m_num_input_pkts++;
 
+        // Check for invalid microseconds (negative values in the PCAP file header indicate invalid timestamps)
+        // Note: libpcap reads signed 32-bit values from PCAP files as unsigned, so we need to detect large values
+        if (pktIn.header()->ts.tv_usec > 0x7FFFFFFF) {
+            m_has_invalid_microseconds = true;
+        }
+
         // regardless of which "processing mode" has been chosen, save timestamps of first/last pkts;
         // these are used to
         // * provide some basic timing info during the post_processing() phase
@@ -267,21 +273,30 @@ bool TimestampPacketProcessor::print_timestamp_analysis() // internal helper fun
         return true;
     }
 
-    if (m_first_pkt_ts_sec <= 0 && m_last_pkt_ts_sec <= 0) {
-        // corner case: negative or null timestamps at start/end of the PCAP
+    if (m_has_invalid_microseconds) {
+        // corner case: negative microseconds in the PCAP timestamps
         if (g_config.m_quiet)
             printf_quiet("%.6f\n", -1.0f); // be machine-friendly and indicate an error
         else
-            printf_normal("Apparently both the first and last packet packets of the PCAP have no valid timestamp... cannot compute PCAP duration.\n");
+            printf_normal("Apparently some packets in the PCAP have invalid microsecond values... cannot compute PCAP duration.\n");
         return false;
     }
 
-    if (m_first_pkt_ts_sec < SMALL_NUM && m_last_pkt_ts_sec == SMALL_NUM) {
-        // another corner case: close-to-zero timestamps
+    if (m_first_pkt_ts_sec < 0 || m_last_pkt_ts_sec < 0) {
+        // corner case: negative timestamps at start/end of the PCAP
         if (g_config.m_quiet)
             printf_quiet("%.6f\n", -1.0f); // be machine-friendly and indicate an error
         else
-            printf_normal("Apparently the packets of the PCAP have no valid timestamp (extremely small at least)... cannot compute PCAP duration.\n");
+            printf_normal("Apparently the first or last packet of the PCAP has a negative timestamp... cannot compute PCAP duration.\n");
+        return false;
+    }
+
+    if (m_first_pkt_ts_sec <= 0 && m_last_pkt_ts_sec <= 0) {
+        // another corner case: null timestamps at start and end of the PCAP
+        if (g_config.m_quiet)
+            printf_quiet("%.6f\n", -1.0f); // be machine-friendly and indicate an error
+        else
+            printf_normal("Apparently both the first and last packet of the PCAP have no valid timestamp... cannot compute PCAP duration.\n");
 
         return false;
     }

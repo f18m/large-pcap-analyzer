@@ -161,11 +161,23 @@ public:
 
     static double pcap_timestamp_to_seconds(struct timeval* ts)
     {
-        // for some reason the 'struct timeval' is using SIGNED integers, at least on Linux x86_64:
-        if (ts->tv_sec < 0 || ts->tv_usec < 0)
-            return 0;
-
-        return (double)ts->tv_sec + USEC_TO_SEC((double)ts->tv_usec);
+        // Note: libpcap reads signed 32-bit timestamps from PCAP files as unsigned values.
+        // We need to convert them back to signed to detect invalid PCAP files with negative timestamps.
+        time_t tv_sec = ts->tv_sec;
+        suseconds_t tv_usec = ts->tv_usec;
+        
+        // Check if these values should be interpreted as signed (they appear as large unsigned values)
+        // This happens when libpcap reads signed 32-bit values from the PCAP file format
+        if (tv_sec > 0x7FFFFFFF) {
+            // Convert from unsigned to signed: subtract 2^32
+            tv_sec = tv_sec - 0x100000000LL;
+        }
+        if (tv_usec > 0x7FFFFFFF) {
+            // Convert from unsigned to signed: subtract 2^32
+            tv_usec = tv_usec - 0x100000000LL;
+        }
+        
+        return (double)tv_sec + USEC_TO_SEC((double)tv_usec);
     }
     static double pcap_timestamp_to_seconds(struct pcap_pkthdr* pcap_header)
     {
