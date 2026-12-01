@@ -162,7 +162,13 @@ public:
     static double pcap_timestamp_to_seconds(struct timeval* ts)
     {
         // for some reason the 'struct timeval' is using SIGNED integers, at least on Linux x86_64:
-        if (ts->tv_sec < 0 || ts->tv_usec < 0)
+        // However, when PCAP files contain 32-bit negative timestamps (like 0xfffff1f1),
+        // they are sign-extended to 64-bit when loaded, resulting in large positive values.
+        // We need to check if the low 32 bits would be negative when interpreted as a signed 32-bit int.
+        int32_t sec_as_32bit = (int32_t)ts->tv_sec;
+        int32_t usec_as_32bit = (int32_t)ts->tv_usec;
+        
+        if (sec_as_32bit < 0 || usec_as_32bit < 0)
             return 0;
 
         return (double)ts->tv_sec + USEC_TO_SEC((double)ts->tv_usec);
